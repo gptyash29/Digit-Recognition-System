@@ -1,0 +1,78 @@
+asgiref @ file:///C:/b/abs_ae1n0p_8_w/croot/asgiref_1724072476516/work
+async-timeout==5.0.1
+attrs==25.4.0
+beautifulsoup4==4.14.2
+blinker==1.9.0
+brotlicffi @ file:///C:/b/abs_f4lixvzmxt/croot/brotlicffi_1736183286104/work
+certifi @ file:///C:/b/abs_2bz30lzohz/croot/certifi_1754570654565/work/certifi
+cffi @ file:///C:/b/abs_29_b57if3f/croot/cffi_1736184144340/work
+chardet==5.2.0
+charset-normalizer @ file:///croot/charset-normalizer_1721748349566/work
+click==8.3.0
+click-plugins==1.1.1.2
+cligj==0.7.2
+colorama==0.4.6
+contourpy==1.3.2
+cycler==0.12.1
+Django @ file:///C:/b/abs_732pccxzov/croot/django_1745263601709/work
+et_xmlfile==2.0.0
+filelock @ file:///C:/b/abs_758187j281/croot/filelock_1744281404850/work
+fiona==1.10.1
+Flask==3.1.2
+fonttools==4.59.2
+gdown==5.2.0
+geopandas==1.1.1
+gmpy2 @ file:///C:/b/abs_d8ki0o0h97/croot/gmpy2_1738085498525/work
+idna @ file:///C:/b/abs_aad84bnnw5/croot/idna_1714398896795/work
+itsdangerous==2.2.0
+Jinja2 @ file:///C:/b/abs_920kup4e6u/croot/jinja2_1741711580669/work
+joblib==1.5.2
+kiwisolver==1.4.9
+MarkupSafe @ file:///C:/b/abs_a0ma7ge0jc/croot/markupsafe_1738584052792/work
+matplotlib==3.10.6
+mkl-service==2.4.0
+mkl_fft @ file:///C:/Users/dev-admin/mkl/mkl_fft_1730823082242/work
+mkl_random @ file:///C:/Users/dev-admin/mkl/mkl_random_1730822522280/work
+mpmath @ file:///C:/b/abs_7833jrbiox/croot/mpmath_1690848321154/work
+networkx @ file:///C:/b/abs_b054htfn9t/croot/networkx_1737043671910/work
+nltk==3.9.2
+numpy @ file:///C:/b/abs_0123vcxhf8/croot/numpy_and_numpy_base_1725470331966/work/dist/numpy-2.0.1-cp310-cp310-win_amd64.whl#sha256=e824ec3b279f4c5207736c83ac2f2dc79b489e08501a4ea9e3fc178c45db289b
+opencv-python==4.12.0.88
+opencv-python-headless==4.12.0.88
+openpyxl==3.1.5
+packaging==25.0
+pandas==2.3.2
+patsy==1.0.1
+pillow @ file:///C:/b/abs_b50vowcrzo/croot/pillow_1738010273782/work
+pycparser @ file:///C:/miniconda3/conda-bld/pycparser_1757496059965/work
+pyogrio==0.11.1
+pyparsing==3.2.4
+pyproj==3.7.1
+PySocks @ file:///C:/ci_310/pysocks_1642089375450/work
+python-dateutil==2.9.0.post0
+python-dotenv==1.1.1
+pytz==2025.2
+PyYAML @ file:///C:/b/abs_14xkfs39bx/croot/pyyaml_1728657968772/work
+redis==6.4.0
+regex==2025.9.18
+requests @ file:///C:/b/abs_f53smfvswb/croot/requests_1756709376206/work
+scikit-learn==1.7.2
+scipy==1.15.3
+seaborn==0.13.2
+shapely==2.1.2
+six==1.17.0
+soupsieve==2.8
+spotipy==2.25.1
+sqlparse @ file:///C:/b/abs_68npyz0s6_/croot/sqlparse_1734704476369/work
+statsmodels==0.14.5
+sympy @ file:///C:/b/abs_f1v7nwa6vp/croot/sympy_1756713483242/work
+threadpoolctl==3.6.0
+torch==2.5.1
+torchaudio==2.5.1
+torchvision==0.20.1
+tqdm==4.67.1
+typing_extensions @ file:///C:/b/abs_ecq8gc0vbm/croot/typing_extensions_1756281142218/work
+tzdata==2025.2
+urllib3 @ file:///C:/b/abs_393g1ayee_/croot/urllib3_1750775481226/work
+Werkzeug==3.1.3
+win-inet-pton @ file:///C:/ci_310/win_inet_pton_1642658466512/work

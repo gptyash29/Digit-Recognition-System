@@ -1,0 +1,408 @@
+{% extends 'digit_app/base.html' %}
+
+{% block title %}Collect Data - Handwritten Digit Recognition{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="fas fa-pen me-2"></i>
+                    Draw Digit: <span id="currentDigit">0</span>
+                </h4>
+            </div>
+            <div class="card-body">
+                <!-- Drawing Canvas -->
+                <div class="canvas-container mb-3">
+                    <canvas id="drawingCanvas" width="280" height="280" class="border border-2 rounded"></canvas>
+                </div>
+                
+                <!-- Canvas Controls -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="brushSize" class="form-label">Brush Size: <span id="brushSizeValue">8</span>px</label>
+                        <input type="range" class="form-range" id="brushSize" min="2" max="20" value="8">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Canvas Controls</label>
+                        <div class="btn-group d-block">
+                            <button type="button" class="btn btn-outline-secondary" id="clearCanvas">
+                                <i class="fas fa-eraser"></i> Clear
+                            </button>
+                            <button type="button" class="btn btn-outline-info" id="undoBtn">
+                                <i class="fas fa-undo"></i> Undo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Digit Selection -->
+                <div class="mb-3">
+                    <label class="form-label">Select Digit to Draw:</label>
+                    <div class="btn-group d-flex" role="group" id="digitButtons">
+                        {% for digit in "0123456789" %}
+                        <input type="radio" class="btn-check" name="digitLabel" id="digit{{ digit }}" value="{{ digit }}" {% if digit == "0" %}checked{% endif %}>
+                        <label class="btn btn-outline-primary" for="digit{{ digit }}">{{ digit }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-grid gap-2 d-md-flex">
+                    <button type="button" class="btn btn-success btn-lg" id="saveDigit">
+                        <i class="fas fa-save me-2"></i>Save Digit
+                    </button>
+                    <button type="button" class="btn btn-warning btn-lg" id="nextDigit">
+                        <i class="fas fa-arrow-right me-2"></i>Next Digit
+                    </button>
+                </div>
+
+                <!-- Status Messages -->
+                <div id="statusMessage" class="mt-3"></div>
+            </div>
+        </div>
+
+        <!-- Instructions Card -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Instructions</h5>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    <li>Select the digit you want to draw (0-9)</li>
+                    <li>Draw the digit clearly in the canvas above</li>
+                    <li>Adjust brush size if needed</li>
+                    <li>Click "Save Digit" to add it to your dataset</li>
+                    <li>Repeat for all digits to build a comprehensive dataset</li>
+                </ol>
+                <div class="alert alert-info mt-3 mb-0">
+                    <strong>Tips:</strong> Draw digits clearly, use the full canvas space, and collect multiple samples of each digit for better model performance.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Sidebar -->
+    <div class="col-lg-4">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Dataset Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-6">
+                        <h4 class="text-primary">{{ total_samples }}</h4>
+                        <small class="text-muted">Total Samples</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success" id="uniqueDigits">{{ digit_counts|length }}</h4>
+                        <small class="text-muted">Digits Collected</small>
+                    </div>
+                </div>
+
+                <h6>Samples per Digit:</h6>
+                <div class="digit-stats">
+                    {% for digit in "0123456789" %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="digit-label">Digit {{ digit }}:</span>
+                        <div class="d-flex align-items-center">
+                            <div class="progress me-2" style="width: 100px; height: 20px;">
+                                <div class="progress-bar bg-primary" 
+                                     style="width: {% widthratio digit_counts|default:0 100 100 %}%"
+                                     id="progress{{ digit }}"></div>
+                            </div>
+                            <span class="badge bg-secondary" id="count{{ digit }}">{{ digit_counts.digit|default:0 }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Collection Goals -->
+                <div class="mt-4">
+                    <h6>Collection Goals:</h6>
+                    <div class="alert alert-light">
+                        <small>
+                            <strong>Minimum:</strong> 50 samples per digit<br>
+                            <strong>Recommended:</strong> 100+ samples per digit<br>
+                            <strong>Optimal:</strong> 200+ samples per digit
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="d-grid gap-2">
+                    <a href="{% url 'digit_app:view_dataset' %}" class="btn btn-outline-primary">
+                        <i class="fas fa-database me-2"></i>View Full Dataset
+                    </a>
+                    <button type="button" class="btn btn-outline-success" id="autoCollectBtn">
+                        <i class="fas fa-magic me-2"></i>Auto-collect Mode
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Samples -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-clock me-2"></i>Recent Samples</h6>
+            </div>
+            <div class="card-body p-2">
+                <div id="recentSamples" class="d-flex flex-wrap gap-1">
+                    <!-- Recent samples will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+class DigitCollector {
+    constructor() {
+        this.canvas = document.getElementById('drawingCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.isDrawing = false;
+        this.currentPath = [];
+        this.undoStack = [];
+        this.brushSize = 8;
+        this.autoCollectMode = false;
+        
+        this.initCanvas();
+        this.bindEvents();
+        this.updateStats();
+    }
+
+    initCanvas() {
+        // Set up canvas properties
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+        this.ctx.strokeStyle = '#000';
+        this.ctx.lineWidth = this.brushSize;
+        
+        // Fill with white background
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        // Save initial state
+        this.saveState();
+    }
+
+    bindEvents() {
+        // Canvas drawing events
+        this.canvas.addEventListener('mousedown', this.startDrawing.bind(this));
+        this.canvas.addEventListener('mousemove', this.draw.bind(this));
+        this.canvas.addEventListener('mouseup', this.stopDrawing.bind(this));
+        this.canvas.addEventListener('mouseout', this.stopDrawing.bind(this));
+
+        // Touch events for mobile
+        this.canvas.addEventListener('touchstart', this.handleTouch.bind(this));
+        this.canvas.addEventListener('touchmove', this.handleTouch.bind(this));
+        this.canvas.addEventListener('touchend', this.stopDrawing.bind(this));
+
+        // Control events
+        document.getElementById('brushSize').addEventListener('input', this.updateBrushSize.bind(this));
+        document.getElementById('clearCanvas').addEventListener('click', this.clearCanvas.bind(this));
+        document.getElementById('undoBtn').addEventListener('click', this.undo.bind(this));
+        document.getElementById('saveDigit').addEventListener('click', this.saveDigit.bind(this));
+        document.getElementById('nextDigit').addEventListener('click', this.nextDigit.bind(this));
+        document.getElementById('autoCollectBtn').addEventListener('click', this.toggleAutoCollect.bind(this));
+
+        // Digit selection
+        document.querySelectorAll('input[name="digitLabel"]').forEach(radio => {
+            radio.addEventListener('change', this.updateCurrentDigit.bind(this));
+        });
+    }
+
+    getMousePos(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        return {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+        };
+    }
+
+    handleTouch(e) {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const mouseEvent = new MouseEvent(e.type === 'touchstart' ? 'mousedown' : 
+                                        e.type === 'touchmove' ? 'mousemove' : 'mouseup', {
+            clientX: touch.clientX,
+            clientY: touch.clientY
+        });
+        this.canvas.dispatchEvent(mouseEvent);
+    }
+
+    startDrawing(e) {
+        this.isDrawing = true;
+        const pos = this.getMousePos(e);
+        this.currentPath = [pos];
+        this.ctx.beginPath();
+        this.ctx.moveTo(pos.x, pos.y);
+    }
+
+    draw(e) {
+        if (!this.isDrawing) return;
+        
+        const pos = this.getMousePos(e);
+        this.currentPath.push(pos);
+        
+        this.ctx.lineTo(pos.x, pos.y);
+        this.ctx.stroke();
+    }
+
+    stopDrawing() {
+        if (this.isDrawing) {
+            this.isDrawing = false;
+            this.saveState();
+        }
+    }
+
+    saveState() {
+        this.undoStack.push(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+        if (this.undoStack.length > 10) {
+            this.undoStack.shift();
+        }
+    }
+
+    undo() {
+        if (this.undoStack.length > 1) {
+            this.undoStack.pop(); // Remove current state
+            const previousState = this.undoStack[this.undoStack.length - 1];
+            this.ctx.putImageData(previousState, 0, 0);
+        }
+    }
+
+    clearCanvas() {
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        this.saveState();
+    }
+
+    updateBrushSize() {
+        this.brushSize = document.getElementById('brushSize').value;
+        document.getElementById('brushSizeValue').textContent = this.brushSize;
+        this.ctx.lineWidth = this.brushSize;
+    }
+
+    updateCurrentDigit() {
+        const selectedDigit = document.querySelector('input[name="digitLabel"]:checked').value;
+        document.getElementById('currentDigit').textContent = selectedDigit;
+    }
+
+    async saveDigit() {
+        const selectedDigit = document.querySelector('input[name="digitLabel"]:checked').value;
+        const imageData = this.canvas.toDataURL('image/png');
+        
+        try {
+            const response = await fetch('{% url "digit_app:save_digit_sample" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    image: imageData,
+                    label: parseInt(selectedDigit)
+                })
+            });
+
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showStatus(result.message, 'success');
+                this.updateStats();
+                this.clearCanvas();
+                
+                if (this.autoCollectMode) {
+                    setTimeout(() => this.nextDigit(), 1000);
+                }
+            } else {
+                this.showStatus(result.message, 'error');
+            }
+        } catch (error) {
+            this.showStatus('Error saving digit: ' + error.message, 'error');
+        }
+    }
+
+    nextDigit() {
+        const currentDigit = parseInt(document.querySelector('input[name="digitLabel"]:checked').value);
+        const nextDigit = (currentDigit + 1) % 10;
+        document.getElementById(`digit${nextDigit}`).checked = true;
+        this.updateCurrentDigit();
+        this.clearCanvas();
+    }
+
+    toggleAutoCollect() {
+        this.autoCollectMode = !this.autoCollectMode;
+        const btn = document.getElementById('autoCollectBtn');
+        
+        if (this.autoCollectMode) {
+            btn.innerHTML = '<i class="fas fa-stop me-2"></i>Stop Auto-collect';
+            btn.classList.replace('btn-outline-success', 'btn-outline-danger');
+        } else {
+            btn.innerHTML = '<i class="fas fa-magic me-2"></i>Auto-collect Mode';
+            btn.classList.replace('btn-outline-danger', 'btn-outline-success');
+        }
+    }
+
+    async updateStats() {
+        try {
+            const response = await fetch('{% url "digit_app:dataset_stats" %}');
+            const data = await response.json();
+            
+            // Update counts and progress bars
+            for (let digit = 0; digit <= 9; digit++) {
+                const count = data.digit_counts[digit.toString()] || 0;
+                document.getElementById(`count${digit}`).textContent = count;
+                
+                const progressBar = document.getElementById(`progress${digit}`);
+                const percentage = Math.min((count / 200) * 100, 100); // 200 as optimal target
+                progressBar.style.width = `${percentage}%`;
+                
+                // Color coding
+                if (count < 50) {
+                    progressBar.className = 'progress-bar bg-danger';
+                } else if (count < 100) {
+                    progressBar.className = 'progress-bar bg-warning';
+                } else {
+                    progressBar.className = 'progress-bar bg-success';
+                }
+            }
+            
+        } catch (error) {
+            console.error('Error updating stats:', error);
+        }
+    }
+
+    showStatus(message, type) {
+        const statusDiv = document.getElementById('statusMessage');
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        
+        statusDiv.innerHTML = `
+            <div class="alert ${alertClass} alert-dismissible fade show">
+                <i class="fas ${icon} me-2"></i>${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        // Auto-hide success messages
+        if (type === 'success') {
+            setTimeout(() => {
+                const alert = statusDiv.querySelector('.alert');
+                if (alert) {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }
+            }, 3000);
+        }
+    }
+}
+
+// Initialize the digit collector when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    new DigitCollector();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% extends 'digit_app/base.html' %}
+
+{% block title %}Home - Handwritten Digit Recognition{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto text-center">
+        <h1 class="display-4 mb-4">
+            <i class="fas fa-brain text-primary me-3"></i>
+            Handwritten Digit Recognition
+        </h1>
+        <p class="lead mb-5">
+            Build your own custom dataset and train a CNN model to recognize handwritten digits in real-time!
+        </p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Data Collection Card -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm hover-card">
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <i class="fas fa-pen fa-3x text-primary"></i>
+                </div>
+                <h4 class="card-title">Collect Data</h4>
+                <p class="card-text">
+                    Draw digits on the canvas to build your custom training dataset. 
+                    Collect samples for digits 0-9 to train your model.
+                </p>
+                <a href="{% url 'digit_app:collect_data' %}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-pen me-2"></i>Start Drawing
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prediction Card -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm hover-card">
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <i class="fas fa-magic fa-3x text-success"></i>
+                </div>
+                <h4 class="card-title">Predict Digits</h4>
+                <p class="card-text">
+                    Test your trained model! Draw a digit and get real-time predictions 
+                    with confidence scores and probability distributions.
+                </p>
+                <a href="{% url 'digit_app:predict_digit' %}" class="btn btn-success btn-lg">
+                    <i class="fas fa-magic me-2"></i>Try Prediction
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dataset Card -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm hover-card">
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <i class="fas fa-database fa-3x text-info"></i>
+                </div>
+                <h4 class="card-title">View Dataset</h4>
+                <p class="card-text">
+                    Explore your collected dataset, view sample distributions, 
+                    and manage your training data for optimal model performance.
+                </p>
+                <a href="{% url 'digit_app:view_dataset' %}" class="btn btn-info btn-lg">
+                    <i class="fas fa-database me-2"></i>Browse Data
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Training Card -->
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm hover-card">
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <i class="fas fa-chart-line fa-3x text-warning"></i>
+                </div>
+                <h4 class="card-title">Model Training</h4>
+                <p class="card-text">
+                    Monitor training progress, view accuracy metrics, and manage 
+                    your CNN model training sessions and performance history.
+                </p>
+                <a href="{% url 'digit_app:training_status' %}" class="btn btn-warning btn-lg">
+                    <i class="fas fa-chart-line me-2"></i>View Training
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="row mt-5">
+    <div class="col-lg-10 mx-auto">
+        <h3 class="text-center mb-4">Key Features</h3>
+        <div class="row g-3">
+            <div class="col-md-4 text-center">
+                <i class="fas fa-paint-brush fa-2x text-primary mb-2"></i>
+                <h5>Custom Canvas Drawing</h5>
+                <p class="small text-muted">Interactive drawing interface with customizable brush settings</p>
+            </div>
+            <div class="col-md-4 text-center">
+                <i class="fas fa-cogs fa-2x text-primary mb-2"></i>
+                <h5>PyTorch CNN Model</h5>
+                <p class="small text-muted">Custom convolutional neural network built from scratch</p>
+            </div>
+            <div class="col-md-4 text-center">
+                <i class="fas fa-tachometer-alt fa-2x text-primary mb-2"></i>
+                <h5>Real-time Prediction</h5>
+                <p class="small text-muted">Instant digit recognition with confidence scores</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mt-4">
+    <div class="col-lg-8 mx-auto">
+        <div class="card bg-light">
+            <div class="card-body">
+                <h5 class="card-title text-center mb-3">Dataset Overview</h5>
+                <div id="quickStats">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Loading dataset statistics...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Load quick stats
+fetch('{% url "digit_app:dataset_stats" %}')
+    .then(response => response.json())
+    .then(data => {
+        const statsDiv = document.getElementById('quickStats');
+        if (data.total_samples > 0) {
+            let html = `
+                <div class="row text-center">
+                    <div class="col-md-6">
+                        <h4 class="text-primary">${data.total_samples}</h4>
+                        <p class="mb-0">Total Samples</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h4 class="text-success">${Object.keys(data.digit_counts).length}</h4>
+                        <p class="mb-0">Digits Collected</p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <small class="text-muted">
+                        Distribution: ${Object.entries(data.digit_counts).map(([digit, count]) => 
+                            `${digit}:${count}`).join(', ')}
+                    </small>
+                </div>`;
+            statsDiv.innerHTML = html;
+        } else {
+            statsDiv.innerHTML = `
+                <div class="text-center">
+                    <i class="fas fa-info-circle fa-2x text-muted mb-2"></i>
+                    <p class="text-muted">No samples collected yet. Start by drawing some digits!</p>
+                </div>`;
+        }
+    })
+    .catch(error => {
+        console.error('Error loading stats:', error);
+        document.getElementById('quickStats').innerHTML = `
+            <div class="text-center text-muted">
+                <i class="fas fa-exclamation-triangle"></i>
+                <p>Unable to load statistics</p>
+            </div>`;
+    });
+</script>
+
+{% endblock %}

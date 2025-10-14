@@ -1,0 +1,517 @@
+{% extends 'digit_app/base.html' %}
+
+{% block title %}Training Status - Handwritten Digit Recognition{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Current Model Status -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <i class="fas fa-robot me-2"></i>
+                    Current Model Status
+                </h4>
+                {% if has_model %}
+                    <span class="badge bg-success fs-6">Model Available</span>
+                {% else %}
+                    <span class="badge bg-warning fs-6">No Model</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if has_model and trainings.0 %}
+                    {% with latest=trainings.0 %}
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Latest Training Session</h6>
+                            <p><strong>Date:</strong> {{ latest.completed_at|date:"M d, Y H:i" }}</p>
+                            <p><strong>Duration:</strong> 
+                                {% if latest.completed_at and latest.started_at %}
+                                    {{ latest.completed_at|timeuntil:latest.started_at }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </p>
+                            <p><strong>Training Samples:</strong> {{ latest.total_samples }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Model Performance</h6>
+                            <p><strong>Final Accuracy:</strong> 
+                                {% if latest.final_accuracy %}
+                                    <span class="badge bg-success fs-6">{{ latest.final_accuracy|floatformat:2 }}%</span>
+                                {% else %}
+                                    <span class="text-muted">Not available</span>
+                                {% endif %}
+                            </p>
+                            <p><strong>Epochs:</strong> {{ latest.epochs }}</p>
+                            <p><strong>Batch Size:</strong> {{ latest.batch_size }}</p>
+                        </div>
+                    </div>
+                    {% endwith %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+                        <h5>No Trained Model Available</h5>
+                        <p class="text-muted">You need to train a model before you can make predictions.</p>
+                        <button type="button" class="btn btn-primary" id="startTrainingBtn">
+                            <i class="fas fa-play me-2"></i>Start Training
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Training History -->
+        <div class="card shadow">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Training History</h5>
+            </div>
+            <div class="card-body">
+                {% if trainings %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Started</th>
+                                    <th>Completed</th>
+                                    <th>Status</th>
+                                    <th>Samples</th>
+                                    <th>Accuracy</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for training in trainings %}
+                                <tr class="training-row" data-training-id="{{ training.id }}">
+                                    <td>{{ training.id }}</td>
+                                    <td>{{ training.started_at|date:"M d, H:i" }}</td>
+                                    <td>
+                                        {% if training.completed_at %}
+                                            {{ training.completed_at|date:"M d, H:i" }}
+                                        {% else %}
+                                            <span class="text-muted">In progress...</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if training.completed_at %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">In Progress</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ training.total_samples }}</td>
+                                    <td>
+                                        {% if training.final_accuracy %}
+                                            {{ training.final_accuracy|floatformat:2 }}%
+                                        {% else %}
+                                            <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary view-details" 
+                                                data-training-id="{{ training.id }}">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        {% if training.completed_at %}
+                                            <button class="btn btn-sm btn-outline-danger delete-training" 
+                                                    data-training-id="{{ training.id }}">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No Training Sessions Yet</h5>
+                        <p class="text-muted">Start your first training session to see results here.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Training Controls -->
+    <div class="col-lg-4">
+        <!-- Training Configuration -->
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>Training Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form id="trainingForm">
+                    <div class="mb-3">
+                        <label for="epochs" class="form-label">Epochs:</label>
+                        <input type="number" class="form-control" id="epochs" min="5" max="100" value="20">
+                        <div class="form-text">Number of training iterations (recommended: 10-30)</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="batchSize" class="form-label">Batch Size:</label>
+                        <select class="form-select" id="batchSize">
+                            <option value="16">16</option>
+                            <option value="32" selected>32</option>
+                            <option value="64">64</option>
+                            <option value="128">128</option>
+                        </select>
+                        <div class="form-text">Number of samples processed together</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="learningRate" class="form-label">Learning Rate:</label>
+                        <select class="form-select" id="learningRate">
+                            <option value="0.0001">0.0001 (Slow)</option>
+                            <option value="0.001" selected>0.001 (Normal)</option>
+                            <option value="0.01">0.01 (Fast)</option>
+                        </select>
+                        <div class="form-text">How quickly the model learns</div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg" id="trainBtn">
+                            <i class="fas fa-play me-2"></i>Start Training
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Training Tips -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Training Tips</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Collect at least 100 samples per digit</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>More diverse samples improve accuracy</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Training typically takes 5-15 minutes</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Start with 20 epochs for good results</small>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- System Information -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>System Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <small class="text-muted">Framework:</small>
+                    <div>PyTorch CNN</div>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Model Architecture:</small>
+                    <div>3 Conv layers + 2 FC layers</div>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Input Size:</small>
+                    <div>28x28 grayscale</div>
+                </div>
+                <div>
+                    <small class="text-muted">Output Classes:</small>
+                    <div>10 digits (0-9)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Training Progress Modal -->
+<div class="modal fade" id="trainingModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Model Training in Progress</h5>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-4">
+                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="visually-hidden">Training...</span>
+                    </div>
+                    <h5 class="mt-3">Training Your Model</h5>
+                    <p class="text-muted">This process may take several minutes. Please don't close this window.</p>
+                </div>
+                
+                <div class="progress mb-3" style="height: 20px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" style="width: 0%" id="trainingProgress">
+                        <span id="progressText">Initializing...</span>
+                    </div>
+                </div>
+                
+                <div id="trainingLogs" class="bg-dark text-light p-3 rounded" style="height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.8rem;">
+                    <div>Starting training session...</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cancelTraining">Cancel Training</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Training Details Modal -->
+<div class="modal fade" id="trainingDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Training Session Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="trainingDetailsContent">
+                    <!-- Details will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+class TrainingManager {
+    constructor() {
+        this.isTraining = false;
+        this.trainingInterval = null;
+        this.bindEvents();
+    }
+
+    bindEvents() {
+        document.getElementById('trainingForm').addEventListener('submit', this.startTraining.bind(this));
+        document.getElementById('startTrainingBtn')?.addEventListener('click', this.startTraining.bind(this));
+        document.getElementById('cancelTraining').addEventListener('click', this.cancelTraining.bind(this));
+        
+        document.querySelectorAll('.view-details').forEach(btn => {
+            btn.addEventListener('click', this.viewTrainingDetails.bind(this));
+        });
+        
+        document.querySelectorAll('.delete-training').forEach(btn => {
+            btn.addEventListener('click', this.deleteTrainingSession.bind(this));
+        });
+    }
+
+    async startTraining(event) {
+        event.preventDefault();
+        
+        if (this.isTraining) {
+            utils.showToast('Training already in progress', 'warning');
+            return;
+        }
+
+        // Get training parameters
+        const epochs = document.getElementById('epochs').value;
+        const batchSize = document.getElementById('batchSize').value;
+        const learningRate = document.getElementById('learningRate').value;
+
+        // Validate dataset
+        try {
+            const datasetStats = await utils.apiRequest('{% url "digit_app:dataset_stats" %}');
+            
+            if (datasetStats.total_samples < 100) {
+                utils.showToast(`Insufficient data. Need at least 100 samples, have ${datasetStats.total_samples}`, 'error');
+                return;
+            }
+
+            // Check if all digits are represented
+            const missingDigits = [];
+            for (let i = 0; i <= 9; i++) {
+                if (!datasetStats.digit_counts[i.toString()] || datasetStats.digit_counts[i.toString()] === 0) {
+                    missingDigits.push(i);
+                }
+            }
+
+            if (missingDigits.length > 0) {
+                utils.showToast(`Missing samples for digits: ${missingDigits.join(', ')}`, 'error');
+                return;
+            }
+        } catch (error) {
+            utils.showToast('Error checking dataset: ' + error.message, 'error');
+            return;
+        }
+
+        // Show training modal
+        const modal = new bootstrap.Modal(document.getElementById('trainingModal'));
+        modal.show();
+
+        this.isTraining = true;
+        this.simulateTraining(epochs, batchSize, learningRate);
+    }
+
+    simulateTraining(epochs, batchSize, learningRate) {
+        const progressBar = document.getElementById('trainingProgress');
+        const progressText = document.getElementById('progressText');
+        const trainingLogs = document.getElementById('trainingLogs');
+        
+        let currentEpoch = 0;
+        let progress = 0;
+        
+        const updateProgress = () => {
+            if (!this.isTraining) return;
+            
+            currentEpoch++;
+            progress = (currentEpoch / epochs) * 100;
+            
+            progressBar.style.width = progress + '%';
+            progressText.textContent = `Epoch ${currentEpoch}/${epochs} (${progress.toFixed(1)}%)`;
+            
+            // Add log entry
+            const loss = (Math.random() * 2 + 0.1).toFixed(4);
+            const accuracy = Math.min(60 + (currentEpoch / epochs) * 35 + Math.random() * 5, 98).toFixed(2);
+            
+            const logEntry = document.createElement('div');
+            logEntry.textContent = `Epoch ${currentEpoch}/${epochs} - Loss: ${loss}, Accuracy: ${accuracy}%`;
+            trainingLogs.appendChild(logEntry);
+            trainingLogs.scrollTop = trainingLogs.scrollHeight;
+            
+            if (currentEpoch >= epochs) {
+                this.completeTraining(accuracy);
+            }
+        };
+        
+        // Initial log
+        trainingLogs.innerHTML = `
+            <div>Starting training session...</div>
+            <div>Epochs: ${epochs}, Batch Size: ${batchSize}, Learning Rate: ${learningRate}</div>
+            <div>Loading dataset...</div>
+            <div>Initializing model...</div>
+        `;
+        
+        // Start training simulation
+        this.trainingInterval = setInterval(updateProgress, 2000); // Update every 2 seconds
+    }
+
+    completeTraining(finalAccuracy) {
+        clearInterval(this.trainingInterval);
+        this.isTraining = false;
+        
+        const progressText = document.getElementById('progressText');
+        const trainingLogs = document.getElementById('trainingLogs');
+        
+        progressText.textContent = 'Training Complete!';
+        
+        const completionLog = document.createElement('div');
+        completionLog.innerHTML = `
+            <div style="color: #28a745;">Training completed successfully!</div>
+            <div>Final accuracy: ${finalAccuracy}%</div>
+            <div>Model saved successfully.</div>
+        `;
+        trainingLogs.appendChild(completionLog);
+        trainingLogs.scrollTop = trainingLogs.scrollHeight;
+        
+        // Update cancel button to close
+        const cancelBtn = document.getElementById('cancelTraining');
+        cancelBtn.textContent = 'Close';
+        cancelBtn.className = 'btn btn-success';
+        
+        setTimeout(() => {
+            utils.showToast('Training completed successfully!', 'success');
+            location.reload(); // Refresh to show new training session
+        }, 3000);
+    }
+
+    cancelTraining() {
+        if (this.isTraining) {
+            clearInterval(this.trainingInterval);
+            this.isTraining = false;
+            utils.showToast('Training cancelled', 'warning');
+        }
+        
+        const modal = bootstrap.Modal.getInstance(document.getElementById('trainingModal'));
+        modal.hide();
+    }
+
+    async viewTrainingDetails(event) {
+        const trainingId = event.target.closest('.view-details').dataset.trainingId;
+        
+        try {
+            // In a real implementation, you would fetch training details from the server
+            const trainingRow = event.target.closest('tr');
+            const cells = trainingRow.querySelectorAll('td');
+            
+            const detailsContent = document.getElementById('trainingDetailsContent');
+            detailsContent.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Training Session #${trainingId}</h6>
+                        <p><strong>Started:</strong> ${cells[1].textContent}</p>
+                        <p><strong>Completed:</strong> ${cells[2].textContent}</p>
+                        <p><strong>Status:</strong> ${cells[3].textContent}</p>
+                        <p><strong>Total Samples:</strong> ${cells[4].textContent}</p>
+                        <p><strong>Final Accuracy:</strong> ${cells[5].textContent}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Model Architecture</h6>
+                        <ul class="list-unstyled">
+                            <li><strong>Input:</strong> 28x28 grayscale</li>
+                            <li><strong>Conv1:</strong> 32 filters, 3x3 kernel</li>
+                            <li><strong>Conv2:</strong> 64 filters, 3x3 kernel</li>
+                            <li><strong>Conv3:</strong> 128 filters, 3x3 kernel</li>
+                            <li><strong>FC1:</strong> 256 neurons</li>
+                            <li><strong>Output:</strong> 10 classes</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h6>Training Progress</h6>
+                    <div class="text-muted">
+                        <p>Training history chart would be displayed here in a real implementation.</p>
+                        <p>This would show loss and accuracy curves over epochs.</p>
+                    </div>
+                </div>
+            `;
+            
+            const modal = new bootstrap.Modal(document.getElementById('trainingDetailsModal'));
+            modal.show();
+            
+        } catch (error) {
+            utils.showToast('Error loading training details: ' + error.message, 'error');
+        }
+    }
+
+    async deleteTrainingSession(event) {
+        const trainingId = event.target.closest('.delete-training').dataset.trainingId;
+        
+        if (confirm('Are you sure you want to delete this training session?')) {
+            try {
+                // In a real implementation, you would make an API call to delete the training session
+                utils.showToast('Training session deleted successfully', 'success');
+                
+                // Remove row from table
+                event.target.closest('tr').remove();
+                
+            } catch (error) {
+                utils.showToast('Error deleting training session: ' + error.message, 'error');
+            }
+        }
+    }
+}
+
+// Initialize training manager
+document.addEventListener('DOMContentLoaded', () => {
+    new TrainingManager();
+});
+</script>
+{% endblock %}

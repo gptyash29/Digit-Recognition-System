@@ -1,0 +1,512 @@
+{% extends 'digit_app/base.html' %}
+
+{% block title %}Predict Digits - Handwritten Digit Recognition{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0">
+                    <i class="fas fa-magic me-2"></i>
+                    Draw a Digit for Prediction
+                </h4>
+            </div>
+            <div class="card-body">
+                {% if not model_available %}
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>No trained model available!</strong> 
+                    Please collect data and train a model first.
+                    <a href="{% url 'digit_app:collect_data' %}" class="btn btn-sm btn-primary ms-2">
+                        Start Collecting Data
+                    </a>
+                </div>
+                {% endif %}
+
+                <!-- Drawing Canvas -->
+                <div class="canvas-container mb-3">
+                    <canvas id="drawingCanvas" width="280" height="280" class="border border-2 rounded"></canvas>
+                </div>
+                
+                <!-- Canvas Controls -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="brushSize" class="form-label">Brush Size: <span id="brushSizeValue">8</span>px</label>
+                        <input type="range" class="form-range" id="brushSize" min="2" max="20" value="8">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Canvas Controls</label>
+                        <div class="btn-group d-block">
+                            <button type="button" class="btn btn-outline-secondary" id="clearCanvas">
+                                <i class="fas fa-eraser"></i> Clear
+                            </button>
+                            <button type="button" class="btn btn-outline-info" id="undoBtn">
+                                <i class="fas fa-undo"></i> Undo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-grid gap-2 d-md-flex">
+                    <button type="button" class="btn btn-success btn-lg" id="predictBtn" {% if not model_available %}disabled{% endif %}>
+                        <i class="fas fa-magic me-2"></i>Predict Digit
+                    </button>
+                    <button type="button" class="btn btn-info btn-lg" id="realTimeBtn" {% if not model_available %}disabled{% endif %}>
+                        <i class="fas fa-bolt me-2"></i>Real-time Mode
+                    </button>
+                </div>
+
+                <!-- Status Messages -->
+                <div id="statusMessage" class="mt-3"></div>
+            </div>
+        </div>
+
+        <!-- Model Info -->
+        {% if latest_training %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Current Model Info</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Training Date:</strong> {{ latest_training.completed_at|date:"M d, Y H:i" }}</p>
+                        <p><strong>Epochs:</strong> {{ latest_training.epochs }}</p>
+                        <p><strong>Training Samples:</strong> {{ latest_training.total_samples }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Final Accuracy:</strong> 
+                            {% if latest_training.final_accuracy %}
+                                <span class="badge bg-success">{{ latest_training.final_accuracy|floatformat:2 }}%</span>
+                            {% else %}
+                                <span class="text-muted">Not available</span>
+                            {% endif %}
+                        </p>
+                        <p><strong>Batch Size:</strong> {{ latest_training.batch_size }}</p>
+                        <p><strong>Learning Rate:</strong> {{ latest_training.learning_rate }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Prediction Results Sidebar -->
+    <div class="col-lg-4">
+        <!-- Prediction Result -->
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Prediction Result</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="predictionResult">
+                    <div class="text-muted">
+                        <i class="fas fa-question-circle fa-3x mb-3"></i>
+                        <p>Draw a digit and click predict to see results</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Probability Distribution -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Probability Distribution</h6>
+            </div>
+            <div class="card-body">
+                <div id="probabilityBars">
+                    {% for digit in "0123456789" %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="digit-label">{{ digit }}:</span>
+                        <div class="d-flex align-items-center">
+                            <div class="progress me-2" style="width: 120px; height: 20px;">
+                                <div class="progress-bar bg-info" 
+                                     style="width: 0%"
+                                     id="prob{{ digit }}"></div>
+                            </div>
+                            <span class="badge bg-secondary" id="probText{{ digit }}">0%</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-time Settings -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-cogs me-2"></i>Real-time Settings</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="realTimeDelay" class="form-label">
+                        Prediction Delay: <span id="delayValue">500</span>ms
+                    </label>
+                    <input type="range" class="form-range" id="realTimeDelay" min="100" max="2000" value="500" step="100">
+                </div>
+                
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="autoPredict" checked>
+                    <label class="form-check-label" for="autoPredict">
+                        Auto-predict while drawing
+                    </label>
+                </div>
+                
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="showConfidence" checked>
+                    <label class="form-check-label" for="showConfidence">
+                        Show confidence scores
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prediction History -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-history me-2"></i>Recent Predictions</h6>
+            </div>
+            <div class="card-body p-2">
+                <div id="predictionHistory" style="max-height: 200px; overflow-y: auto;">
+                    <!-- Recent predictions will be shown here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+class DigitPredictor {
+    constructor() {
+        this.canvas = document.getElementById('drawingCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.isDrawing = false;
+        this.undoStack = [];
+        this.brushSize = 8;
+        this.realTimeMode = false;
+        this.predictionTimeout = null;
+        this.predictionDelay = 500;
+        this.predictionHistory = [];
+        
+        this.initCanvas();
+        this.bindEvents();
+    }
+
+    initCanvas() {
+        // Set up canvas properties
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+        this.ctx.strokeStyle = '#000';
+        this.ctx.lineWidth = this.brushSize;
+        
+        // Fill with white background
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        this.saveState();
+    }
+
+    bindEvents() {
+        // Canvas drawing events
+        this.canvas.addEventListener('mousedown', this.startDrawing.bind(this));
+        this.canvas.addEventListener('mousemove', this.draw.bind(this));
+        this.canvas.addEventListener('mouseup', this.stopDrawing.bind(this));
+        this.canvas.addEventListener('mouseout', this.stopDrawing.bind(this));
+
+        // Touch events
+        this.canvas.addEventListener('touchstart', this.handleTouch.bind(this));
+        this.canvas.addEventListener('touchmove', this.handleTouch.bind(this));
+        this.canvas.addEventListener('touchend', this.stopDrawing.bind(this));
+
+        // Control events
+        document.getElementById('brushSize').addEventListener('input', this.updateBrushSize.bind(this));
+        document.getElementById('clearCanvas').addEventListener('click', this.clearCanvas.bind(this));
+        document.getElementById('undoBtn').addEventListener('click', this.undo.bind(this));
+        document.getElementById('predictBtn').addEventListener('click', this.predictDigit.bind(this));
+        document.getElementById('realTimeBtn').addEventListener('click', this.toggleRealTime.bind(this));
+        document.getElementById('realTimeDelay').addEventListener('input', this.updateDelay.bind(this));
+    }
+
+    getMousePos(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        return {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+        };
+    }
+
+    handleTouch(e) {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const mouseEvent = new MouseEvent(e.type === 'touchstart' ? 'mousedown' : 
+                                        e.type === 'touchmove' ? 'mousemove' : 'mouseup', {
+            clientX: touch.clientX,
+            clientY: touch.clientY
+        });
+        this.canvas.dispatchEvent(mouseEvent);
+    }
+
+    startDrawing(e) {
+        this.isDrawing = true;
+        const pos = this.getMousePos(e);
+        this.ctx.beginPath();
+        this.ctx.moveTo(pos.x, pos.y);
+    }
+
+    draw(e) {
+        if (!this.isDrawing) return;
+        
+        const pos = this.getMousePos(e);
+        this.ctx.lineTo(pos.x, pos.y);
+        this.ctx.stroke();
+
+        // Real-time prediction
+        if (this.realTimeMode && document.getElementById('autoPredict').checked) {
+            this.scheduleRealTimePrediction();
+        }
+    }
+
+    stopDrawing() {
+        if (this.isDrawing) {
+            this.isDrawing = false;
+            this.saveState();
+            
+            if (this.realTimeMode && document.getElementById('autoPredict').checked) {
+                this.scheduleRealTimePrediction();
+            }
+        }
+    }
+
+    scheduleRealTimePrediction() {
+        if (this.predictionTimeout) {
+            clearTimeout(this.predictionTimeout);
+        }
+        
+        this.predictionTimeout = setTimeout(() => {
+            this.predictDigit();
+        }, this.predictionDelay);
+    }
+
+    saveState() {
+        this.undoStack.push(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+        if (this.undoStack.length > 10) {
+            this.undoStack.shift();
+        }
+    }
+
+    undo() {
+        if (this.undoStack.length > 1) {
+            this.undoStack.pop();
+            const previousState = this.undoStack[this.undoStack.length - 1];
+            this.ctx.putImageData(previousState, 0, 0);
+        }
+    }
+
+    clearCanvas() {
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        this.saveState();
+        this.clearPredictionResult();
+    }
+
+    updateBrushSize() {
+        this.brushSize = document.getElementById('brushSize').value;
+        document.getElementById('brushSizeValue').textContent = this.brushSize;
+        this.ctx.lineWidth = this.brushSize;
+    }
+
+    updateDelay() {
+        this.predictionDelay = document.getElementById('realTimeDelay').value;
+        document.getElementById('delayValue').textContent = this.predictionDelay;
+    }
+
+    toggleRealTime() {
+        this.realTimeMode = !this.realTimeMode;
+        const btn = document.getElementById('realTimeBtn');
+        
+        if (this.realTimeMode) {
+            btn.innerHTML = '<i class="fas fa-stop me-2"></i>Stop Real-time';
+            btn.classList.replace('btn-info', 'btn-warning');
+        } else {
+            btn.innerHTML = '<i class="fas fa-bolt me-2"></i>Real-time Mode';
+            btn.classList.replace('btn-warning', 'btn-info');
+            if (this.predictionTimeout) {
+                clearTimeout(this.predictionTimeout);
+            }
+        }
+    }
+
+    async predictDigit() {
+        const imageData = this.canvas.toDataURL('image/png');
+        
+        try {
+            document.getElementById('predictBtn').disabled = true;
+            document.getElementById('predictBtn').innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Predicting...';
+            
+            const response = await fetch('{% url "digit_app:predict_drawn_digit" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    image: imageData
+                })
+            });
+
+            const result = await response.json();
+            
+            if (result.success) {
+                this.displayPredictionResult(result);
+                this.updateProbabilityBars(result.all_probabilities);
+                this.addToPredictionHistory(result);
+            } else {
+                this.showStatus(result.message, 'error');
+            }
+        } catch (error) {
+            this.showStatus('Error predicting digit: ' + error.message, 'error');
+        } finally {
+            document.getElementById('predictBtn').disabled = false;
+            document.getElementById('predictBtn').innerHTML = '<i class="fas fa-magic me-2"></i>Predict Digit';
+        }
+    }
+
+    displayPredictionResult(result) {
+        const resultDiv = document.getElementById('predictionResult');
+        const showConfidence = document.getElementById('showConfidence').checked;
+        
+        let confidenceClass = 'text-success';
+        if (result.confidence < 50) confidenceClass = 'text-danger';
+        else if (result.confidence < 80) confidenceClass = 'text-warning';
+
+        resultDiv.innerHTML = `
+            <div class="prediction-display">
+                <div class="predicted-digit display-1 text-primary mb-3">
+                    ${result.predicted_digit}
+                </div>
+                ${showConfidence ? `
+                    <div class="confidence-score">
+                        <h5 class="${confidenceClass}">
+                            ${result.confidence}% Confident
+                        </h5>
+                        <div class="progress mb-2">
+                            <div class="progress-bar ${confidenceClass.replace('text-', 'bg-')}" 
+                                 style="width: ${result.confidence}%"></div>
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    updateProbabilityBars(probabilities) {
+        for (let digit = 0; digit <= 9; digit++) {
+            const prob = probabilities[digit] || 0;
+            const progressBar = document.getElementById(`prob${digit}`);
+            const textSpan = document.getElementById(`probText${digit}`);
+            
+            progressBar.style.width = `${prob}%`;
+            textSpan.textContent = `${prob.toFixed(1)}%`;
+            
+            // Highlight the predicted digit
+            if (prob === Math.max(...Object.values(probabilities))) {
+                progressBar.className = 'progress-bar bg-success';
+                textSpan.className = 'badge bg-success';
+            } else {
+                progressBar.className = 'progress-bar bg-info';
+                textSpan.className = 'badge bg-secondary';
+            }
+        }
+    }
+
+    addToPredictionHistory(result) {
+        this.predictionHistory.unshift({
+            digit: result.predicted_digit,
+            confidence: result.confidence,
+            timestamp: new Date()
+        });
+        
+        // Keep only last 10 predictions
+        if (this.predictionHistory.length > 10) {
+            this.predictionHistory = this.predictionHistory.slice(0, 10);
+        }
+        
+        this.updatePredictionHistoryDisplay();
+    }
+
+    updatePredictionHistoryDisplay() {
+        const historyDiv = document.getElementById('predictionHistory');
+        
+        if (this.predictionHistory.length === 0) {
+            historyDiv.innerHTML = '<p class="text-muted small text-center">No predictions yet</p>';
+            return;
+        }
+        
+        const historyHtml = this.predictionHistory.map(pred => {
+            const confidenceClass = pred.confidence >= 80 ? 'success' : 
+                                  pred.confidence >= 50 ? 'warning' : 'danger';
+            const timeStr = pred.timestamp.toLocaleTimeString().slice(0, 5);
+            
+            return `
+                <div class="d-flex justify-content-between align-items-center mb-1 p-1 bg-light rounded">
+                    <div>
+                        <span class="fw-bold">${pred.digit}</span>
+                        <small class="text-muted ms-1">${timeStr}</small>
+                    </div>
+                    <span class="badge bg-${confidenceClass}">${pred.confidence.toFixed(0)}%</span>
+                </div>
+            `;
+        }).join('');
+        
+        historyDiv.innerHTML = historyHtml;
+    }
+
+    clearPredictionResult() {
+        document.getElementById('predictionResult').innerHTML = `
+            <div class="text-muted">
+                <i class="fas fa-question-circle fa-3x mb-3"></i>
+                <p>Draw a digit and click predict to see results</p>
+            </div>
+        `;
+        
+        // Reset probability bars
+        for (let digit = 0; digit <= 9; digit++) {
+            document.getElementById(`prob${digit}`).style.width = '0%';
+            document.getElementById(`probText${digit}`).textContent = '0%';
+        }
+    }
+
+    showStatus(message, type) {
+        const statusDiv = document.getElementById('statusMessage');
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        
+        statusDiv.innerHTML = `
+            <div class="alert ${alertClass} alert-dismissible fade show">
+                <i class="fas ${icon} me-2"></i>${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        if (type === 'success') {
+            setTimeout(() => {
+                const alert = statusDiv.querySelector('.alert');
+                if (alert) {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }
+            }, 3000);
+        }
+    }
+}
+
+// Initialize the digit predictor when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    new DigitPredictor();
+});
+</script>
+
+{% endblock %}

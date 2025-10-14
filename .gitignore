@@ -1,0 +1,61 @@
+# Initialize git repository (if not already done)
+git init
+
+# Create .gitignore file
+echo "
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+
+# Environment
+.env
+.venv
+venv/
+ENV/
+digit_recognition/
+
+# Media files (optional - you might want to keep sample data)
+# media/
+
+# Models (optional - you might want to keep pre-trained models)
+# models/*.pth
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+" > .gitignore
+
+# Add all files
+git add .
+git commit -m "Initial commit - Django digit recognition app"
