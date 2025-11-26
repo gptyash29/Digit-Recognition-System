@@ -9,6 +9,10 @@ urlpatterns = [
     path('predict/', views.predict_digit, name='predict_digit'),
     path('dataset/', views.view_dataset, name='view_dataset'),
     path('training/', views.training_status, name='training_status'),
+    path('hindi/collect/', views.hindi_collect_data, name='hindi_collect'),
+    path('hindi/predict/', views.hindi_predict, name='hindi_predict'),
+    path('api/hindi/save/', views.save_hindi_sample, name='save_hindi_sample'),
+    path('api/hindi/predict/', views.predict_hindi_character, name='predict_hindi_character'),
     
     # API endpoints
     path('api/save-digit/', views.save_digit_sample, name='save_digit_sample'),
@@ -21,3 +25,4 @@ urlpatterns = [
     path('api/clear-dataset/', views.clear_dataset, name='clear_dataset'),
 
 ]
+

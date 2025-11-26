@@ -16,7 +16,7 @@
         <div class="container">
             <a class="navbar-brand" href="{% url 'digit_app:home' %}">
                 <i class="fas fa-brain me-2"></i>
-                Digit Recognition
+                Character Recognition
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
@@ -28,21 +28,69 @@
                             <i class="fas fa-home me-1"></i>Home
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'digit_app:collect_data' %}">
-                            <i class="fas fa-pen me-1"></i>Collect Data
+                    
+                    <!-- Digits Dropdown -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDigits" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-sort-numeric-up me-1"></i>Digits (0-9)
                         </a>
+                        <ul class="dropdown-menu" aria-labelledby="navbarDigits">
+                            <li>
+                                <a class="dropdown-item" href="{% url 'digit_app:collect_data' %}">
+                                    <i class="fas fa-pen me-2"></i>Collect Data
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="{% url 'digit_app:predict_digit' %}">
+                                    <i class="fas fa-magic me-2"></i>Predict Digit
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="{% url 'digit_app:view_dataset' %}">
+                                    <i class="fas fa-database me-2"></i>View Dataset
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item" href="{% url 'digit_app:training_status' %}">
+                                    <i class="fas fa-chart-line me-2"></i>Training Status
+                                </a>
+                            </li>
+                        </ul>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'digit_app:predict_digit' %}">
-                            <i class="fas fa-magic me-1"></i>Predict
+
+                    <!-- Hindi Dropdown -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarHindi" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-language me-1"></i>🇮🇳 Hindi (क-ह)
                         </a>
+                        <ul class="dropdown-menu" aria-labelledby="navbarHindi">
+                            <li>
+                                <a class="dropdown-item hindi-text" href="{% url 'digit_app:hindi_collect' %}">
+                                    <i class="fas fa-pen me-2"></i>Collect Characters
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item hindi-text" href="{% url 'digit_app:hindi_predict' %}">
+                                    <i class="fas fa-magic me-2"></i>Predict Character
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <h6 class="dropdown-header">Quick Reference</h6>
+                            </li>
+                            <li>
+                                <span class="dropdown-item-text small hindi-text">
+                                    क ख ग घ ङ च छ ज झ ञ<br>
+                                    ट ठ ड ढ ण त थ द ध न<br>
+                                    प फ ब भ म य र ल व<br>
+                                    श ष स ह क्ष त्र ज्ञ
+                                </span>
+                            </li>
+                        </ul>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'digit_app:view_dataset' %}">
-                            <i class="fas fa-database me-1"></i>Dataset
-                        </a>
-                    </li>
+
+                    <!-- Training -->
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'digit_app:training_status' %}">
                             <i class="fas fa-chart-line me-1"></i>Training
@@ -54,7 +102,7 @@
     </nav>
 
     <!-- Toast Container -->
-    <div class="toast-container position-fixed top-0 end-0 p-3"></div>
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 9999;"></div>
 
     <!-- Main Content -->
     <main class="container mt-4">
@@ -74,7 +122,14 @@
     <!-- Footer -->
     <footer class="bg-dark text-light text-center py-4 mt-5">
         <div class="container">
-            <p>&copy; 2025 Handwritten Digit Recognition System. Built with Django & PyTorch.</p>
+            <p class="mb-1">&copy; 2025 Handwritten Character Recognition System</p>
+            <small>
+                <i class="fas fa-sort-numeric-up me-2"></i>English Digits (0-9) | 
+                <i class="fas fa-language me-2"></i>🇮🇳 Hindi Characters (क-ह)
+            </small>
+            <p class="mt-2 mb-0">
+                <small>Built with Django & PyTorch</small>
+            </p>
         </div>
     </footer>
 
@@ -102,15 +157,22 @@
             showToast(message, type = 'info') {
                 const toastContainer = document.querySelector('.toast-container');
                 const toastId = 'toast-' + Date.now();
-                const bgClass = type === 'success' ? 'bg-success' : type === 'error' ? 'bg-danger' : 'bg-info';
+                const bgClass = type === 'success' ? 'bg-success' : 
+                               type === 'error' ? 'bg-danger' : 
+                               type === 'warning' ? 'bg-warning' : 'bg-info';
+                const textClass = type === 'warning' ? 'text-dark' : 'text-white';
                 
                 const toastHtml = `
-                    <div id="${toastId}" class="toast align-items-center text-white ${bgClass}" role="alert">
+                    <div id="${toastId}" class="toast align-items-center ${textClass} ${bgClass} border-0" role="alert" aria-live="assertive" aria-atomic="true">
                         <div class="d-flex">
                             <div class="toast-body">
+                                <i class="fas ${type === 'success' ? 'fa-check-circle' : 
+                                               type === 'error' ? 'fa-exclamation-circle' : 
+                                               type === 'warning' ? 'fa-exclamation-triangle' : 
+                                               'fa-info-circle'} me-2"></i>
                                 ${message}
                             </div>
-                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                            <button type="button" class="btn-close ${type === 'warning' ? '' : 'btn-close-white'} me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
                         </div>
                     </div>
                 `;
@@ -128,8 +190,50 @@
                 toastElement.addEventListener('hidden.bs.toast', () => {
                     toastElement.remove();
                 });
+            },
+
+            // Add other utility functions
+            apiRequest: async function(url, options = {}) {
+                const defaultOptions = {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                };
+
+                if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method?.toUpperCase())) {
+                    defaultOptions.headers['X-CSRFToken'] = this.getCSRFToken();
+                }
+
+                const finalOptions = { ...defaultOptions, ...options };
+                
+                try {
+                    const response = await fetch(url, finalOptions);
+                    const data = await response.json();
+                    
+                    if (!response.ok) {
+                        throw new Error(data.message || `HTTP error! status: ${response.status}`);
+                    }
+                    
+                    return data;
+                } catch (error) {
+                    console.error('API request failed:', error);
+                    throw error;
+                }
             }
         };
+
+        // Initialize Bootstrap dropdowns
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize all dropdowns
+            var dropdownElementList = [].slice.call(document.querySelectorAll('.dropdown-toggle'));
+            var dropdownList = dropdownElementList.map(function (dropdownToggleEl) {
+                return new bootstrap.Dropdown(dropdownToggleEl);
+            });
+            
+            console.log('✅ Character Recognition System initialized');
+            console.log('📊 Supports: Digits (0-9) and Hindi Characters (क-ह)');
+        });
     </script>
     
     <script src="{% static 'digit_app/js/main.js' %}"></script>
